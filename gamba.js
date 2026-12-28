@@ -51,12 +51,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.c
 const UNITEL=$('.unit,.unit-card'), CIRC=/[①-⑳]/;
 const clean=t=>t.replace(/\s+/g,' ').trim();
 const hash=t=>{let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return ('0000000'+(h>>>0).toString(16)).slice(-8)};
-const units=t=>t.replace(/cm[²2]/g,'平方センチメートル').replace(/m[²2](?![0-9])/g,'平方メートル').replace(/cm[³3]/g,'立方センチメートル').replace(/(\d)\s*hPa/g,'$1ヘクトパスカル').replace(/(\d)\s*Pa/g,'$1パスカル').replace(/(\d)\s*N/g,'$1ニュートン').replace(/(\d)\s*kg/g,'$1キログラム').replace(/(\d)\s*cm/g,'$1センチメートル').replace(/(\d)\s*g/g,'$1グラム').replace(/℃/g,'度');
-const say=t=>units(t).replace(/[▶★☆■◆●🔬📌⚠💡✅]|【|】/g,'').replace(/[（(][ぁ-んー・]+[）)]/g,'').replace(/……|…/g,'、').replace(/→/g,'、つぎに、').replace(/＝|=/g,' イコール ').replace(/÷/g,' わる ').replace(/×/g,' かける ').replace(/[「」『』]/g,' ').replace(/／|\//g,'、').trim();
+const units=t=>t.replace(/cm[²2]/g,'平方センチメートル').replace(/m[²2](?![0-9])/g,'平方メートル').replace(/cm[³3]/g,'立方センチメートル').replace(/(\d)\s*hPa/g,'$1ヘクトパスカル').replace(/(\d)\s*Pa/g,'$1パスカル').replace(/(\d)\s*N(?![a-z])/g,'$1ニュートン').replace(/(\d)\s*kg/g,'$1キログラム').replace(/(\d)\s*cm/g,'$1センチメートル').replace(/(\d)\s*g/g,'$1グラム').replace(/℃/g,'度');
+const say=t=>units(t).replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\uFE0F]/gu,'').replace(/[▶★☆■◆●🔬📌⚠💡✅]|【|】/g,'').replace(/[（(][ぁ-んー・]+[）)]/g,'').replace(/……|…/g,'、').replace(/→/g,'、').replace(/＝|=/g,' イコール ').replace(/÷/g,' わる ').replace(/×/g,' かける ').replace(/[「」『』]/g,' ').replace(/／|\//g,'、').trim();
 function blocks(u){ // 解説する文のある場所（問題・表・図の説明は除く）
   return $('.read-box p,.read-box li,.exp-text p,.exp-text li,.exp-text h3,.read-box h4,.pt-box,.point-box li,.amber-box,.info-box,.memo-box,.warn-box,.eq-box',u)
-    .filter(e=>!inQuiz(e)&&!e.closest('table')&&!(e.matches('p,li')&&e.closest('.pt-box,.eq-box,.amber-box,.info-box,.memo-box,.warn-box')))}
-function lines(e){const c=e.cloneNode(true);$('br',c).forEach(b=>b.replaceWith('\n'));$('table,button,svg,script,style,.label',c).forEach(x=>x.remove());$('p,li,div,h3,h4',c).forEach(x=>x.append('\n'));
+    .filter(e=>!inQuiz(e)&&!/先生へ/.test(e.textContent.slice(0,12))&&!e.closest('table')&&!(e.matches('p,li')&&e.closest('.pt-box,.eq-box,.amber-box,.info-box,.memo-box,.warn-box')))}
+function lines(e){const c=e.cloneNode(true);$('.frac',c).forEach(f=>{if(f.children.length===2)f.replaceWith(clean(f.children[0].textContent)+'÷'+clean(f.children[1].textContent))});$('br',c).forEach(b=>b.replaceWith('\n'));$('table,button,svg,script,style,.label',c).forEach(x=>x.remove());$('p,li,div,h3,h4',c).forEach(x=>x.append('\n'));
   return c.textContent.split('\n').flatMap(l=>l.split(/(?<=。)/)).map(clean).map(l=>l.replace(/^[・•\-]\s*/,'')).filter(l=>l.length>3&&!/^【[^】]*】$/.test(l)&&!CIRC.test(l))}
 const allTerms=[...new Set($('.gm-rs').map(e=>clean(e.textContent)))].filter(t=>t.length>=2&&t.length<=14&&!/^[0-9０-９.,％%～〜]+$/.test(t));
 const termsIn=t=>allTerms.filter(k=>t.includes(k)).filter((k,i,a)=>!a.some(o=>o!==k&&o.includes(k)));
@@ -64,24 +64,27 @@ const ALL=UNITEL.flatMap(u=>blocks(u).flatMap(lines));
 const meaning=k=>{const d=ALL.find(l=>l.includes(k)&&/といい|といいます|という|とは|のこと|……/.test(l))||ALL.find(l=>l.includes(k))||'';return d.length>70?d.slice(0,68)+'…':d};
 const uname=u=>clean((u.querySelector('.unit-header h2,.unit-title')||{textContent:''}).textContent.replace(/^\s*\d+/,''));
 const jn=a=>a.map(k=>k.replace(/[（(].*?[）)]/g,'')).join('、');
+/* めたんのセリフを「ですます調」にする（言いかえは desu.js。新しく足した文は下の簡単な決まりで直す） */
+const polite=t=>{const d=window.GMB_DESU&&GMB_DESU[t];if(d)return d;
+  return t.replace(/(である|だ|という|する|なる|れる|ある)(。?)$/,(m,a,b)=>({'である':'です','だ':'です','という':'といいます','する':'します','なる':'なります','れる':'れます','ある':'あります'})[a]+(b||'。'))};
 function script(u){
   const name=uname(u),body=[],seen=new Set();
   if(/入試|チャレンジ|テスト|練習問題|確認問題|ドリル/.test(name))return null;
-  blocks(u).forEach(e=>{const pt=e.matches('.pt-box,.point-box li,.eq-box');lines(e).forEach(t=>{if(seen.has(t))return;seen.add(t);body.push({t,label:pt?'ここが大事！':e.matches('h3,h4')?'次のお話':''})})});
+  blocks(u).forEach(e=>{const pt=e.matches('.pt-box,.point-box li,.eq-box');lines(e).forEach(t=>{if(seen.has(t))return;seen.add(t);body.push({t:polite(t),src:t,label:pt?'ここが大事！':e.matches('h3,h4')?'次のお話':''})})});
   if(!body.length)return null;
-  const keys=[...new Set(body.flatMap(x=>termsIn(x.t)))].slice(0,8);
-  const open=[{t:`四国めたんです。今回のテーマは、「${name}」ですわ。`,label:'はじまり',title:name}];
-  if(keys.length)open.push({t:`まずは全体をながめましょう。大事な言葉は、${jn(keys.slice(0,6))}、ですわ。`,label:'全体の地図',keys:keys.slice(0,6)});
+  const keys=[...new Set(body.flatMap(x=>termsIn(x.src)))].slice(0,8);
+  const open=[{t:`四国めたんです。今回のテーマは、「${name}」です。`,label:'はじまり',title:name}];
+  if(keys.length)open.push({t:`まずは全体をながめましょう。大事な言葉は、${jn(keys.slice(0,6))}、です。`,label:'全体の地図',keys:keys.slice(0,6)});
   const end=[];
-  if(keys.length)end.push({t:`まとめですわ。${jn(keys.slice(0,6))}。この言葉を、自分で説明できるか、赤シートで確かめてくださいね。`,label:'まとめ',keys:keys.slice(0,6)});
-  end.push({t:'よくがんばりましたわ。つぎは、ミニテストに挑戦しましょう！',label:'おしまい',done:1});
+  if(keys.length)end.push({t:`まとめです。${jn(keys.slice(0,6))}。この言葉を、自分で説明できるか、赤シートで確かめてくださいね。`,label:'まとめ',keys:keys.slice(0,6)});
+  end.push({t:'よくがんばりました。つぎは、ミニテストに挑戦しましょう！',label:'おしまい',done:1});
   return {name,list:open.concat(body,end)}}
 function pageScript(){
   const us=UNITEL.map(script).filter(Boolean);if(us.length<2)return null;
   const h=clean(document.querySelector('.gm-head h1').textContent);
-  const list=[{t:`四国めたんです。これから、「${h}」の全体を、ざっとご案内しますわ。`,label:'はじまり',title:h},{t:`お話は、ぜんぶで${us.length}つありますの。`,label:'全体の地図',keys:us.map(x=>x.name)}];
-  us.forEach((x,i)=>{const k=[...new Set(x.list.slice(1,-2).flatMap(y=>termsIn(y.t)))].slice(0,4);
-    list.push({t:`${i+1}つめは、「${x.name}」。${k.length?`${jn(k)}、に注目ですわ。`:''}`,label:`その${i+1}`,title:x.name,keys:k,el:UNITEL.filter(script)[i]})});
+  const list=[{t:`四国めたんです。これから、「${h}」の全体を、ざっとご案内します。`,label:'はじまり',title:h},{t:`お話は、ぜんぶで${us.length}つあります。`,label:'全体の地図',keys:us.map(x=>x.name)}];
+  us.forEach((x,i)=>{const k=[...new Set(x.list.slice(1,-2).flatMap(y=>termsIn(y.src||y.t)))].slice(0,4);
+    list.push({t:`${i+1}番めは、「${x.name}」${k.length?`。${jn(k)}、に注目しましょう。`:'です。'}`,label:`その${i+1}`,title:x.name,keys:k,el:UNITEL.filter(script)[i]})});
   list.push({t:'全体がつかめたら、くわしいお話を聞いてみてくださいね。',label:'おしまい',done:1});
   return {name:h+'　全体',list}}
 const ov=el('div',{class:'mt',role:'dialog','aria-label':'四国めたんの解説'});document.body.appendChild(ov);
@@ -123,5 +126,6 @@ function speak(s){
 function btn(label,cls,fn){const b=el('button',{type:'button',class:cls});b.textContent=label;b.onclick=fn;return b}
 UNITEL.forEach(u=>{const sc=script(u);if(!sc)return;const head=u.querySelector('.unit-header,.unit-title');const b=btn('🎀 めたんの解説を聞く','mt-btn',()=>open(script(u),u));head?head.after(b):u.prepend(b)});
 if(pageScript()){const b=btn('🎀 めたんと全体をつかむ','mt-btn mt-all',()=>open(pageScript(),UNITEL[0]));list.after(b)}
+{const base=(document.querySelector('script[src*="gamba.js"]')||{src:''}).src.replace(/gamba\.js.*$/,'');if(base){const d=document.createElement('script');d.src=base+'desu.js';document.head.appendChild(d)}}
 window.GMB_SCRIPT=()=>{const out={};[...UNITEL.map(script),pageScript()].filter(Boolean).forEach(x=>x.list.forEach(s=>{const t=say(s.t);out['m_'+hash(t)+'.mp3']=t}));return out};
 })();
